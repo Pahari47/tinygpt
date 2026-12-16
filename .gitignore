@@ -1,0 +1,21 @@
+# Virtual environment
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+*.egg
+
+# Notebooks and plots
+.ipynb_checkpoints/
+*.png
+
+# Training outputs
+checkpoints/
+*.pt
+*.pth
+
+# macOS
+.DS_Store
