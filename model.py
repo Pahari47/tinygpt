@@ -27,3 +27,30 @@ class CausalSelfAttention(nn.Module):
         else:
             return out
 
+
+class MultiHeadAttention(nn.Module):
+    def __init__(self, n_embd, n_head):
+        super().__init__()
+        if n_embd % n_head != 0:
+            raise ValueError(f"n_embd must be divisible by n_head")
+
+        self.n_head = n_head
+        self.head_size = n_embd // n_head
+        self.key = nn.Linear(n_embd, n_embd, bias=False)
+        self.query = nn.Linear(n_embd, n_embd, bias=False)
+        self.value = nn.Linear(n_embd, n_embd, bias=False)
+        self.proj = nn.Linear(n_embd, n_embd)
+
+    def forward(self, x):
+        B, T, C = x.shape
+        k = self.key(x).view(B, T, self.n_head, self.head_size).transpose(1, 2)
+        q = self.query(x).view(B, T, self.n_head, self.head_size).transpose(1, 2)
+        v = self.value(x).view(B, T, self.n_head, self.head_size).transpose(1, 2)
+
+        scores = q @ k.transpose(-2, -1) / (self.head_size ** 0.5)
+        mask = torch.tril(torch.ones(T, T, device=x.device))
+        scores = scores.masked_fill(mask == 0, float('-inf'))
+        weights = F.softmax(scores, dim=-1)
+        y = weights @ v
+        y = y.transpose(1, 2).contiguous().view(B, T, C)
+        return self.proj(y)
