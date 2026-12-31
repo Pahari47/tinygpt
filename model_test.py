@@ -1,5 +1,5 @@
 import torch
-from model import CausalSelfAttention, MultiHeadAttention
+from model import Block, CausalSelfAttention, MultiHeadAttention
 
 torch.manual_seed(0)
 B, T, C = 1, 5, 8
@@ -20,3 +20,6 @@ print("rows sum to 1", torch.allclose(weights[0].sum(dim=-1), torch.ones(T)))
 mh_attn = MultiHeadAttention(n_embd=C, n_head=2)
 y = mh_attn(x)
 print("out shape", tuple(y.shape))
+
+block = Block(n_embd=C, n_head=2)
+print("block output shape", tuple(block(x).shape))
