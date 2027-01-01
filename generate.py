@@ -28,6 +28,7 @@ def generate(idx, max_new_tokens, temperature, top_k, top_p, greedy):
     for _ in range(max_new_tokens):
         idx_cond = idx[:, -model.block_size:]
         logits, _ = model(idx_cond)
+        logits = logits[:, -1, :]
 
         if greedy or temperature == 0:
             next_id = torch.argmax(logits, dim=-1, keepdim=True)
