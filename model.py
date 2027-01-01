@@ -81,6 +81,8 @@ class TinyTransformer(nn.Module):
         self.blocks = nn.ModuleList(
             [Block(n_embd, n_head) for _ in range(n_layer)]
         )
+        self.ln_f = nn.LayerNorm(n_embd)
+        self.head = nn.Linear(n_embd, vocab_size)
 
     def forward(self, idx, targets=None):
         B, T = idx.shape
