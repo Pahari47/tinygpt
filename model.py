@@ -73,17 +73,29 @@ class Block(nn.Module):
         return x
 
 class TinyTransformer(nn.Module):
-    def __init__(self, vocab_size, n_embd, n_head, block_size):
+    def __init__(self, vocab_size, n_embd, n_head, n_layer, block_size):
         super().__init__()
         self.block_size = block_size
         self.tok_emb = nn.Embedding(vocab_size, n_embd)
         self.pos_emb = nn.Embedding(block_size, n_embd)
-        self.block = Block(n_embd, n_head)
+        self.blocks = nn.ModuleList(
+            [Block(n_embd, n_head) for _ in range(n_layer)]
+        )
 
-    def forward(self, idx):
+    def forward(self, idx, targets=None):
         B, T = idx.shape
         if T > self.block_size:
             raise ValueError("sequence longer than block size")
         pos = torch.arange(T, device=idx.device)
         x = self.tok_emb(idx) + self.pos_emb(pos)
-        return self.block(x)
+        for block in self.blocks:
+            x = block(x)
+        logits = self.head(self.ln_f(x))
+
+        loss = None
+        if targets is not None:
+            loss = F.cross_entropy(
+                logits.reshape(B * T, -1),
+                targets.reshape(B * T),
+            )
+        return logits, loss
