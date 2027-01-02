@@ -41,19 +41,28 @@ class MultiHeadAttention(nn.Module):
         self.value = nn.Linear(n_embd, n_embd, bias=False)
         self.proj = nn.Linear(n_embd, n_embd)
 
-    def forward(self, x):
+    def forward(self, x, cache=None):
         B, T, C = x.shape
         k = self.key(x).view(B, T, self.n_head, self.head_size).transpose(1, 2)
         q = self.query(x).view(B, T, self.n_head, self.head_size).transpose(1, 2)
         v = self.value(x).view(B, T, self.n_head, self.head_size).transpose(1, 2)
 
+        if cache is not None and cache[0] is not None:
+            k = torch.cat([cache[0], k], dim=2)
+            v = torch.cat([cache[1], v], dim=2)
+        new_cache = (k, v)
+
+        T_q = q.size(2)
+        T_k = k.size(2)
+
         scores = q @ k.transpose(-2, -1) / (self.head_size ** 0.5)
-        mask = torch.tril(torch.ones(T, T, device=x.device))
-        scores = scores.masked_fill(mask == 0, float('-inf'))
+        q_pos = torch.arange(T_k - T_q, T_k, device=x.device)[:, None]
+        k_pos = torch.arange(T_k, device=x.device)[None, :]
+        scores = scores.masked_fill(k_pos > q_pos, float('-inf'))
         weights = F.softmax(scores, dim=-1)
         y = weights @ v
         y = y.transpose(1, 2).contiguous().view(B, T, C)
-        return self.proj(y)
+        return self.proj(y), new_cache
 
 class Block(nn.Module):
     def __init__(self, n_embd, n_head):
@@ -67,10 +76,11 @@ class Block(nn.Module):
             nn.Linear(4 * n_embd, n_embd),
         )
     
-    def forward(self, x):
-        x = x + self.attn(self.ln1(x))
+    def forward(self, x, cache=None):
+        attn_out, new_cache = self.attn(self.ln1(x), cache=cache)
+        x = x + attn_out
         x = x + self.mlp(self.ln2(x))
-        return x
+        return x, new_cache
 
 class TinyTransformer(nn.Module):
     def __init__(self, vocab_size, n_embd, n_head, n_layer, block_size):
