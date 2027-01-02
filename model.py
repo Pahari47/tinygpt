@@ -94,14 +94,19 @@ class TinyTransformer(nn.Module):
         self.ln_f = nn.LayerNorm(n_embd)
         self.head = nn.Linear(n_embd, vocab_size)
 
-    def forward(self, idx, targets=None):
+    def forward(self, idx, targets=None, caches=None, pos_offset=0, use_cache=False):
         B, T = idx.shape
-        if T > self.block_size:
+        if pos_offset + T > self.block_size:
             raise ValueError("sequence longer than block size")
-        pos = torch.arange(T, device=idx.device)
+        pos = torch.arange(pos_offset, pos_offset + T, device=idx.device)
         x = self.tok_emb(idx) + self.pos_emb(pos)
-        for block in self.blocks:
-            x = block(x)
+
+        new_caches = []
+        for i, block in enumerate(self.blocks):
+            layer_cache = None if caches is None else caches[i]
+            x, new_cache = block(x, cache=layer_cache)
+            new_caches.append(new_cache)
+
         logits = self.head(self.ln_f(x))
 
         loss = None
@@ -110,4 +115,7 @@ class TinyTransformer(nn.Module):
                 logits.reshape(B * T, -1),
                 targets.reshape(B * T),
             )
+        
+        if use_cache:
+            return logits, loss, new_caches
         return logits, loss
